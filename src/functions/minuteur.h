@@ -177,6 +177,16 @@ struct Programme {
 /// @brief  stop du programme
 /// @return 
 public:bool stop_progr() {
+  if (AP) { return false; } /// pas de programme en mode AP
+
+  struct tm timeinfo;
+  memset(&timeinfo, 0, sizeof(timeinfo));
+
+  if (!getLocalTime(&timeinfo)) {
+      Serial.println("Échec récupération heure NTP");
+      return false;
+  }
+
   int heures ;
   int minutes;
   /// sécurité temp
@@ -194,13 +204,11 @@ public:bool stop_progr() {
   }
   
   sscanf(heure_arret, "%d:%d", &heures, &minutes);
-  if(getLocalTime( &timeinfo )) {
-    if (heures == timeinfo.tm_hour && minutes == timeinfo.tm_min ) {
-        logging.Set_log_init("minuteur: stop \r\n",true);
-        digitalWrite(COOLER, LOW);
-        run=false; 
-        return true; 
-    }
+  if (heures == timeinfo.tm_hour && minutes == timeinfo.tm_min ) {
+      logging.Set_log_init("minuteur: stop \r\n",true);
+      digitalWrite(COOLER, LOW);
+      run=false; 
+      return true; 
   }
   return false; 
 }
