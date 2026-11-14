@@ -126,6 +126,7 @@ void measureElectricity(void * parameter) // NOSONAR
                               else {
                                     gDisplayValues.wattIsValid = true;
                                     gDisplayValues.watt = temp_shellyWatt;
+                                    unified_dimmer.set_last_time(); // MAJ timer securite dimmer
                               }
 
                         }
@@ -152,6 +153,7 @@ void measureElectricity(void * parameter) // NOSONAR
                         gDisplayValues.watt = gDisplayValues.Fronius_conso ; 
                         gDisplayValues.Fronius_conso = tempo; 
                         gDisplayValues.wattIsValid = true;
+                        unified_dimmer.set_last_time(); // MAJ timer securite dimmer
                   }
 
             }
@@ -162,6 +164,7 @@ void measureElectricity(void * parameter) // NOSONAR
                   if (WiFi.status() == WL_CONNECTED )  {
                         Fronius_get();
                         gDisplayValues.wattIsValid = true;
+                        unified_dimmer.set_last_time(); // MAJ timer securite dimmer
                   }
             }
       }

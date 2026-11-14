@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "functions/SafeVar.h"
 #include "driver/ledc.h"
 
 
@@ -700,6 +701,25 @@ void loop()
 
  
 
+
+  // gestion de la température minimum (préchauffage)
+  if (config.dimmerlocal && dallas.detect && unified_dimmer.get_power() == 0 && dallas.lost == false) {
+    if (gDisplayValues.temperature < config.tmin && !config.preheat) {
+      unified_dimmer.set_power(config.localfuse);
+      Serial.println("Température minimale atteinte, préchauffage activé");
+      config.preheat = true;
+    }
+  }
+  else if (config.preheat && gDisplayValues.temperature > config.tmin) {
+    config.preheat = false;
+    unified_dimmer.set_power(0);
+    Serial.println("Fin préchauffage, dimmer arrêté");
+  }
+
+  // sécurité d'inactivité dimmer local
+  if (config.dimmerlocal) {
+    unified_dimmer.auto_off(config.inactivity);
+  }
 
 if (config.dimmerlocal) {
   ///////////////// gestion des activité minuteur 

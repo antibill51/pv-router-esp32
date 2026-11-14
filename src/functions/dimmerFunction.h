@@ -76,7 +76,7 @@ void dimmer_change(char dimmerurl[15], int dimmerIDX, int dimmervalue, int puiss
       #endif
 //
 
-if ( strcmp(config.dimmer,"none") != 0 && strcmp(config.dimmer,"") != 0) {
+if ( strcmp(config.dimmer,"none") != 0 && strcmp(config.dimmer,"") != 0 && strcmp(config.dimmer,"0.0.0.0") != 0 ) {
         #ifndef POURCENTAGE
       const String  baseurl = "/?POWER=" + String(dimmervalue) +"&puissance=" + String(puissance_dispo) ; 
         #else
@@ -86,6 +86,7 @@ if ( strcmp(config.dimmer,"none") != 0 && strcmp(config.dimmer,"") != 0) {
         if ( dimmervalue == 0 && gDisplayValues.puissance_route == 0 ) { return; }
         
         http.begin(dimmerurl,80,baseurl);   
+        http.setTimeout(2000); // evite les blocages reseau
         http.GET();
         http.end(); 
             if (logging.serial){

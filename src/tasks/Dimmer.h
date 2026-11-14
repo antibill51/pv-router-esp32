@@ -27,7 +27,8 @@ int get_dimmer_child_power (){
         // gDisplayValues.puissance_route = 0;
         return 0;
     }
-    http.begin("http://" + String(config.dimmer) + "/state");   
+    http.begin("http://" + String(config.dimmer) + "/state");
+  http.setTimeout(2000); // 2 secondes timeout   
                 int httpResponseCode = http.GET();
                 int Ptotal_read;
         String dimmerstate = "0"; 
@@ -76,7 +77,7 @@ void updateDimmer(void * parameter){
         local_power =  unified_dimmer.get_power() * config.charge/100; // watts
     
     // si dimmer distant alors calcul de puissance routée
-    if ( strcmp(config.dimmer,"") != 0 && strcmp(config.dimmer,"none") != 0 ) {  
+    if ( strcmp(config.dimmer,"") != 0 && strcmp(config.dimmer,"none") != 0 && strcmp(config.dimmer,"0.0.0.0") != 0 ) {  
         child_power = get_dimmer_child_power();  // watts
         }
 

@@ -112,6 +112,9 @@ public:
   char topic_Shelly[100];  // NOSONAR
   bool Shelly_tri;
   int SCT_13=30;
+  bool preheat = false;
+  int tmin = 0;
+  int inactivity = 0;
   int charge1;  // Puissance de la charge 1 déclarée dans la page web
 /// @brief  // Puissance de la charge 2 déclarée dans la page web
   int charge2; 

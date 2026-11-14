@@ -20,10 +20,20 @@ extern dimmerLamp dimmer3;
 // @brief  structure pour uniformiser les commandes de puissances entre robotdyn et SSR
 struct gestion_puissance
 {
-public:float power;
+private:
+  unsigned long last_time = millis();
+
+public:
+  float power;
+
+  // setter pour last_time
+  void set_last_time() {
+    last_time = millis();
+  }
 
 // setter
 void set_power(float unified_power){
+  last_time = millis();
   if ( gDisplayValues.temperature > config.tmax ) { unified_power = 0; } /// si la température est supérieur à la température max on coupe tout
   else if ( unified_power > config.localfuse )  { unified_power = config.localfuse; } /// si puissance demandée supérieur à ma puissance max reglé alors puissance max
   
@@ -171,6 +181,14 @@ float get_power(){
       #endif
   }
 
+  // fonction de coupure automatique après inactivité
+  void auto_off(int delay_off) {
+    if (delay_off > 0 && (millis() - last_time >= (unsigned long)delay_off * 60 * 1000) && (power > 0)) {
+      dimmer_off();
+      Serial.println("dimmer auto off (inactivite)");
+      set_last_time();
+    }
+  }
 };
 
 
