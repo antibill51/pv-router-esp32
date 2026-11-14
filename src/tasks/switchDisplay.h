@@ -70,7 +70,7 @@ void switchDisplay(void * parameter){ // NOSONAR
                   else display.setRotation(1);
                   gDisplayValues.option = 0 ;
                   call_display(); 
-                  logging.Set_log_init(config.saveConfiguration(),true);  ///save configuration
+                  logging.Set_log_init(config.saveConfiguration().c_str(),true);  ///save configuration
                   #endif
             break;
           case 2:
@@ -95,8 +95,8 @@ void switchDisplay(void * parameter){ // NOSONAR
         gDisplayValues.option = 0 ; 
       }
     }
-    task_mem.task_switchDisplay = uxTaskGetStackHighWaterMark(NULL);
-    vTaskDelay(pdMS_TO_TICKS(1000));  
+    task_mem.task_switchDisplay = uxTaskGetStackHighWaterMark(nullptr);
+    vTaskDelay(pdMS_TO_TICKS(1000 + (esp_random() % 61) - 30));  
   } 
 } 
 #endif

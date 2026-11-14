@@ -68,10 +68,10 @@ void call_display(){
 void affichage_normal(){
 // Affichage de l'état de la régulation
                   #ifdef DEVKIT1
-                      drawtext10(64, 16, injection_type());
+                      drawtext10(64, 16, injection_type().c_str());
                   #endif
                   #ifdef TTGO
-                        drawtext10(30, 16, injection_type());
+                        drawtext10(30, 16, injection_type().c_str());
                         display.setTextSize(1);
                         display.setTextColor(TFT_WHITE, TFT_BLACK);
                         display.setTextFont(4);
@@ -91,13 +91,14 @@ void affichage_normal(){
                   #ifdef TTGO
                         if (int(gDisplayValues.temperature) != 0) {
                           ////// retrait à 1 décimale après la virgule
-                          
+                          char buf_float[16];
+                          dtostrf(gDisplayValues.temperature, 4, 1, buf_float);
                           if (int(gDisplayValues.temperature) > 40) {
-                            drawtext10TTGO(150, 16, String(gDisplayValues.temperature,1), TFT_GREEN);
+                            drawtext10TTGO(150, 16, buf_float, TFT_GREEN);
                           } else if (int(gDisplayValues.temperature) < 25) {
-                            drawtext10TTGO(150, 16, String(gDisplayValues.temperature,1), TFT_BLUE);
+                            drawtext10TTGO(150, 16, buf_float, TFT_BLUE);
                           } else {
-                            drawtext10TTGO(150, 16, String(gDisplayValues.temperature,1), TFT_WHITE);
+                            drawtext10TTGO(150, 16, buf_float, TFT_WHITE);
                           }
                         }
                   #endif
@@ -105,19 +106,22 @@ void affichage_normal(){
                   // Affichage des infos de puissance ( sans les virgules )
                   if (gDisplayValues.porteuse == false) {
                     #ifdef DEVKIT1
-                      drawtext16(64, 30, String(OLEDNOSIN));
+                      drawtext16(64, 30, OLEDNOSIN);
                     #endif
                     #ifdef TTGO
-                      drawtext16(120, 70, String(OLEDNOSIN));
+                      drawtext16(120, 70, OLEDNOSIN);
                     #endif
 
                     gDisplayValues.dimmer = 0;  /// mise à zero du dimmer par sécurité
                   } else {
                     #ifdef DEVKIT1
-                          drawtext16(64, 30, String(gDisplayValues.watt, 0) + " W");
+                          char buf_watt[16];
+                          snprintf(buf_watt, sizeof(buf_watt), "%d W", (int)gDisplayValues.watt);
+                          drawtext16(64, 30, buf_watt);
                     #endif
                     #ifdef TTGO
-                        String affiche = String(gDisplayValues.watt, 0);
+                        char affiche[16];
+                        snprintf(affiche, sizeof(affiche), "%d", (int)gDisplayValues.watt);
                         if (gDisplayValues.watt > config.delta) {
                           drawtext16TTGO(120, 70, affiche, TFT_RED);
                         } else if (gDisplayValues.watt < config.deltaneg) {
@@ -138,31 +142,31 @@ void affichage_normal(){
                   // Affichage des infos du dimmer
                   #ifdef DEVKIT1
                       // Affichage des infos du dimmer
-                      drawtext16(64, 48, String(gDisplayValues.puissance_route) + " %");
+                      char buf_route[16];
+                      snprintf(buf_route, sizeof(buf_route), "%d %%", gDisplayValues.puissance_route);
+                      drawtext16(64, 48, buf_route);
                       display.display();
                   #endif
                   #ifdef TTGO
                     #ifndef POURCENTAGE
                       if (gDisplayValues.puissance_route < 10000 ) {
-                      drawtext16TTGO(0, 70, String(gDisplayValues.puissance_route), TFT_GREEN);
-                      // display.setCursor(0, 120, 2);
-                      // display.setTextColor(TFT_WHITE, TFT_BLACK);
-                      // display.setTextSize(1);
-                      // display.println(gDisplayValues.dimmer);
-                      drawtext10TTGO(0, 110, String(gDisplayValues.dimmer) + " %", TFT_WHITE);
-
+                        char buf_pwr[16];
+                        snprintf(buf_pwr, sizeof(buf_pwr), "%d", gDisplayValues.puissance_route);
+                        drawtext16TTGO(0, 70, buf_pwr, TFT_GREEN);
+                        char buf_dim[16];
+                        snprintf(buf_dim, sizeof(buf_dim), "%d %%", (int)gDisplayValues.dimmer);
+                        drawtext10TTGO(0, 110, buf_dim, TFT_WHITE);
                       }
                       else {
-                      drawtext16TTGO(0, 70, "9999", TFT_GREEN);
+                        drawtext16TTGO(0, 70, "9999", TFT_GREEN);
                       }
                     #else
-                      drawtext10TTGO(0, 70, String(gDisplayValues.dimmer), TFT_GREEN);
-                      // display.setCursor(0, 120, 2);
-                      // display.setTextColor(TFT_WHITE, TFT_BLACK);
-                      // display.setTextSize(1);
-                      // display.println(gDisplayValues.puissance_route);
-                      drawtext10TTGO(0, 110, String(gDisplayValues.puissance_route) + " W", TFT_WHITE);
-
+                      char buf_dim[16];
+                      snprintf(buf_dim, sizeof(buf_dim), "%d", (int)gDisplayValues.dimmer);
+                      drawtext10TTGO(0, 70, buf_dim, TFT_GREEN);
+                      char buf_pwr[16];
+                      snprintf(buf_pwr, sizeof(buf_pwr), "%d W", gDisplayValues.puissance_route);
+                      drawtext10TTGO(0, 110, buf_pwr, TFT_WHITE);
                     #endif
                   #endif
 
@@ -171,18 +175,25 @@ void affichage_normal(){
                     #ifdef DEVKIT1
                           display.setTextAlignment(TEXT_ALIGN_LEFT);
                           display.setFont(ArialMT_Plain_10);
-                          display.drawString(0, 63, String(gDisplayValues.Fronius_prod));
-                          display.drawString(60, 63, String(gDisplayValues.Fronius_conso));
+                          char buf_prod[16], buf_conso[16];
+                          snprintf(buf_prod, sizeof(buf_prod), "%d", gDisplayValues.Fronius_prod);
+                          snprintf(buf_conso, sizeof(buf_conso), "%d", gDisplayValues.Fronius_conso);
+                          display.drawString(0, 63, buf_prod);
+                          display.drawString(60, 63, buf_conso);
                     #endif
                     #ifdef TTGO
                         display.setCursor(0, 120, 2);
                         display.setTextColor(TFT_WHITE, TFT_BLACK);
                         display.setTextSize(1);
                         display.print("Prod : ");
-                        display.println(String(gDisplayValues.Fronius_prod, 0) + "W");
+                        char buf_prod[16];
+                        snprintf(buf_prod, sizeof(buf_prod), "%dW", (int)gDisplayValues.Fronius_prod);
+                        display.println(buf_prod);
                         display.setCursor(110, 120, 2);
                         display.print("Conso : ");
-                        display.println(String(gDisplayValues.Fronius_prod + gDisplayValues.Fronius_conso, 0) + "W");
+                        char buf_conso[16];
+                        snprintf(buf_conso, sizeof(buf_conso), "%dW", (int)(gDisplayValues.Fronius_prod + gDisplayValues.Fronius_conso));
+                        display.println(buf_conso);
                     #endif
                   }
 
@@ -191,24 +202,33 @@ void affichage_normal(){
                     #ifdef DEVKIT1
                       display.setTextAlignment(TEXT_ALIGN_LEFT);
                       display.setFont(ArialMT_Plain_10);
-                      display.drawString(0, 63, String(gDisplayValues.Fronius_prod));
-                      display.drawString(60, 63, String(gDisplayValues.Fronius_conso));
+                      char buf_prod[16], buf_conso[16];
+                      snprintf(buf_prod, sizeof(buf_prod), "%d", gDisplayValues.Fronius_prod);
+                      snprintf(buf_conso, sizeof(buf_conso), "%d", gDisplayValues.Fronius_conso);
+                      display.drawString(0, 63, buf_prod);
+                      display.drawString(60, 63, buf_conso);
                     #endif
                     #ifdef TTGO
                         display.setCursor(0, 120, 2);
                         display.setTextColor(TFT_WHITE, TFT_BLACK);
                         display.setTextSize(1);
                         display.print("Prod : ");
-                        display.println(String(gDisplayValues.Fronius_prod) + "W");
+                        char buf_prod[16];
+                        snprintf(buf_prod, sizeof(buf_prod), "%dW", (int)gDisplayValues.Fronius_prod);
+                        display.println(buf_prod);
 
                         display.setCursor(110, 120, 2);
-                        if (String(configmodule.envoy) == "R") {
+                        if (strcmp(configmodule.envoy, "R") == 0) {
                           display.print("Today : ");
-                          display.println(String(gDisplayValues.Fronius_conso) + "Wh");
+                          char buf_conso[16];
+                          snprintf(buf_conso, sizeof(buf_conso), "%dWh", (int)gDisplayValues.Fronius_conso);
+                          display.println(buf_conso);
                         } else {
                           // 20220616 - multinet : affichage de la conso total de la maison
                           display.print("Total conso : ");
-                          display.println(String(gDisplayValues.Fronius_totalconso) + "W");
+                          char buf_tot[16];
+                          snprintf(buf_tot, sizeof(buf_tot), "%dW", (int)gDisplayValues.Fronius_totalconso);
+                          display.println(buf_tot);
                         }
                     #endif
                   }

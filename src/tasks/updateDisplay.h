@@ -36,9 +36,9 @@ void updateDisplay(void* parameter) {
      if ( gDisplayValues.option == 0 && digitalRead(TFT_PIN)==HIGH){
       call_display();
       }
-      task_mem.task_updateDisplay = uxTaskGetStackHighWaterMark(NULL);
-      // Sleep for 5 seconds, then update display again!
-      vTaskDelay(pdMS_TO_TICKS(4000));
+      task_mem.task_updateDisplay = uxTaskGetStackHighWaterMark(nullptr);
+      // Sleep for 4 seconds (with ±30ms jitter), then update display again!
+      vTaskDelay(pdMS_TO_TICKS(4000 + (esp_random() % 61) - 30));
   } // for
 } // updateDisplay
 
