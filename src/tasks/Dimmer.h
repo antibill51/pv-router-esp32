@@ -12,6 +12,7 @@ extern HTTPClient http;
 extern DisplayValues gDisplayValues;
 extern  Config config;
 extern dimmerLamp dimmer1; 
+extern Dallas dallas;
 
 
 /**
@@ -22,40 +23,33 @@ extern dimmerLamp dimmer1;
  */
 int get_dimmer_child_power (){
     /// récupération de la puissance du dimmer enfant en http
-    // si config.dimmer = none  alors pas de dimmer enfant
-    if (( strcmp(config.dimmer,"none") == 0 )|| ( strcmp(config.dimmer,"") == 0 )) { 
-        // gDisplayValues.puissance_route = 0;
+    // si config.dimmer = none ou vide alors pas de dimmer enfant
+    if (( strcmp(config.dimmer,"none") == 0 ) || ( strcmp(config.dimmer,"") == 0 ) || ( strcmp(config.dimmer,"0.0.0.0") == 0 )) { 
         return 0;
     }
+    int Ptotal_read = 0;
     http.begin("http://" + String(config.dimmer) + "/state");
-  http.setTimeout(2000); // 2 secondes timeout   
-                int httpResponseCode = http.GET();
-                int Ptotal_read;
-        String dimmerstate = "0"; 
+    http.setTimeout(2000); // 2 secondes timeout   
+    int httpResponseCode = http.GET();
         
-        if (httpResponseCode==200) {
-            dimmerstate = http.getString(); // Modif RV - 20230302 - déplacé ici, était 2 lignes plus haut
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, dimmerstate);
-            if (error) {
-                Serial.print(F("get_dimmer_child_power() failed: "));
-                logging.Set_log_init("get_dimmer_child_power() failed: \r\n",true);
-                Serial.println(error.c_str());
-                
-                return 0 ; 
-            }
-
-            
+    if (httpResponseCode == 200) {
+        String dimmerstate = http.getString();
+        JsonDocument doc;
+        DeserializationError error = deserializeJson(doc, dimmerstate);
+        if (error) {
+            Serial.print(F("get_dimmer_child_power() failed: "));
+            logging.Set_log_init("get_dimmer_child_power() failed: \r\n",true);
+            Serial.println(error.c_str());
+        } else {
             Ptotal_read = doc["Ptotal"];
-            return Ptotal_read;
-  
-            DEBUG_PRINTLN("routed : " + Ptotal_read);
-
+            // Fusion: lecture temperature du dimmer distant si pas de sonde dallas locale
+            if (!dallas.detect && doc.containsKey("temperature")) {
+                gDisplayValues.temperature = doc["temperature"].as<String>().toFloat();
+            }
         }
-        else {
-            return 0 ;
-        }
-     http.end();
+    }
+    http.end(); // Fermeture systematique du socket HTTP pour eviter toute fuite
+    return Ptotal_read;
 }
 extern Memory task_mem; 
 

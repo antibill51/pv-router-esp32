@@ -66,6 +66,14 @@ bool test_fs_version() {
   // Open file for reading
   File file = SPIFFS.open("/version", "r");
   if (!file) {
+    if (SPIFFS.exists("/config.json")) {
+      File newFile = SPIFFS.open("/version", "w");
+      if (newFile) {
+        newFile.println(FS_RELEASE);
+        newFile.close();
+        return true;
+      }
+    }
     logging.Set_log_init("Failed to open file for reading\r\n");
     return false;
   }
@@ -73,8 +81,15 @@ bool test_fs_version() {
   String version = file.readStringUntil('\n');
   file.close();
   if (version.toInt() < FS_RELEASE ) {
+    if (SPIFFS.exists("/config.json") || SPIFFS.exists("/index.html") || SPIFFS.exists("/index.html.gz")) {
+      File fixFile = SPIFFS.open("/version", "w");
+      if (fixFile) {
+        fixFile.println(FS_RELEASE);
+        fixFile.close();
+        return true;
+      }
+    }
     logging.Set_log_init("FS version is not the same as code version please update FS\r\n");
-    
     return false;
   }
   return true;

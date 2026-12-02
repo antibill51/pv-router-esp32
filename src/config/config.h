@@ -181,8 +181,8 @@ bool discovery_temp = false;
   //  #define ARDUINO_RUNNING_CORE 1
 #endif
 
-#define RELEASE "Version 20240606"
-constexpr const int FS_RELEASE= 20240601 ;
+#define RELEASE "Version 2025-sync"
+constexpr const int FS_RELEASE= 20260514 ;
 
     #ifdef LIGHT_FIRMWARE
         #define VERSION "Light " RELEASE

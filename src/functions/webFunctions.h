@@ -77,7 +77,9 @@ else {
     #else
       compress_html(request,"/index-light.html.gz", "text/html");
     #endif
-
+    }
+    else if (SPIFFS.exists("/index.html")) {
+      request->send(SPIFFS, "/index.html", "text/html");
     }
     else {
       serveur_response(request, SPIFFSNO);
@@ -102,6 +104,45 @@ else {
   });
 
 }
+
+  // Routes SPA moderne (/data/)
+  const char* spaJs[] = {"/js/app.js", "/js/i18n.js", "/js/config.js", "/js/enphase.js", "/js/fronius.js", "/js/mqtt.js", "/js/programme.js"};
+  for (const char* p : spaJs) {
+    server.on(p, HTTP_GET, [p](AsyncWebServerRequest *request){
+      if (SPIFFS.exists(p)) request->send(SPIFFS, p, "application/javascript");
+      else request->send(404);
+    });
+  }
+  server.on("/css/style.css", HTTP_GET, [](AsyncWebServerRequest *request){
+    if (SPIFFS.exists("/css/style.css")) request->send(SPIFFS, "/css/style.css", "text/css");
+    else request->send(404);
+  });
+  server.on("/wifi.json", HTTP_GET, [](AsyncWebServerRequest *request){
+    if (SPIFFS.exists("/wifi.json")) request->send(SPIFFS, "/wifi.json", "application/json");
+    else request->send(404);
+  });
+  server.on("/api/fs/list", HTTP_GET, [](AsyncWebServerRequest *request){
+    File root = SPIFFS.open("/");
+    String out = "[";
+    File file = root.openNextFile();
+    bool first = true;
+    while (file) {
+      if (!first) out += ",";
+      first = false;
+      out += "{\"name\":\"" + String(file.name()) + "\",\"size\":" + String(file.size()) + "}";
+      file = root.openNextFile();
+    }
+    out += "]";
+    request->send(200, "application/json", out);
+  });
+  server.on("/api/screen/toggle", HTTP_GET, [](AsyncWebServerRequest *request){
+    static bool screen_on = true;
+    screen_on = !screen_on;
+    #ifdef TFT_BL
+      digitalWrite(TFT_BL, screen_on ? HIGH : LOW);
+    #endif
+    request->send(200, "application/json", screen_on ? "{\"screen\":true}" : "{\"screen\":false}");
+  });
 
 
   server.on("/all.min.css",  HTTP_GET, [](AsyncWebServerRequest *request){

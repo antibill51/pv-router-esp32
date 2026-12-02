@@ -142,6 +142,8 @@ String getState() {
   doc["dallas"] = dallas.lost;  //perte de la data dallas
   doc["minuteur"] = programme.run; 
   doc[ "security" ] = dallas.security;
+  doc["relay1"] = digitalRead(RELAY1);
+  doc["relay2"] = digitalRead(RELAY2);
 
   state=""; 
   serializeJson(doc, state);

@@ -514,8 +514,12 @@ ntpinit();
   );
   
   // ----------------------------------------------------------------
-  // Task: Get Dimmer temp
+  // Task: Get Dimmer temp (fusionne dans updateDimmer / get_dimmer_child_power)
   // ----------------------------------------------------------------
+  // Desactive : la temperature du dimmer distant est desormais lue
+  // directement lors du cycle get_dimmer_child_power() (toutes les 4s),
+  // economisant 6 Ko de stack FreeRTOS et evitant des requetes HTTP concurrentes.
+  /*
   if (!dallas.detect) {
       xTaskCreate(
         GetDImmerTemp,
@@ -526,6 +530,7 @@ ntpinit();
         NULL                    // Task handle
       );  
   }
+  */
 
 // ----------------------------------------------------------------
   // Task: MQTT send
