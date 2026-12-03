@@ -150,6 +150,7 @@ Dallas dallas;
   MQTT device_charge3; // Puissance des résistances connectées
 
   MQTT compteur_route; // Wh routés
+  MQTT compteur_force; // Wh forcés (boost/minuteur)
 
 
 

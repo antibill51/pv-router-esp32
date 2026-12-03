@@ -27,6 +27,7 @@ extern MQTT device_charge1;
 extern MQTT device_charge2;
 extern MQTT device_charge3;
 extern MQTT compteur_route;
+extern MQTT compteur_force;
 
 
 #ifdef HARDWARE_MOD
@@ -63,6 +64,8 @@ void init_MQTT_sensor(){
 
         compteur_route.Set_default_entity_id("route_Wh");
         compteur_route.Set_retain_flag(true);
+        compteur_force.Set_default_entity_id("force_Wh");
+        compteur_force.Set_retain_flag(true);
 
         temperature.Set_default_entity_id("temperature");
         temperature.Set_retain_flag(true);
@@ -121,6 +124,7 @@ void HA_discover(){
         device_charge2.HA_discovery(); 
         device_charge3.HA_discovery(); 
         compteur_route.HA_discovery(); 
+        compteur_force.HA_discovery();
 
         if (config.dimmerlocal) {device_dimmer_power.HA_discovery();}
         #ifdef HARDWARE_MOD
@@ -217,6 +221,12 @@ void init_HA_sensor(){
         compteur_route.Set_stat_cla("total_increasing");
         compteur_route.Set_dev_cla("energy");
         compteur_route.Set_entity_type("sensor");
+
+        compteur_force.Set_name("Compteur forcé");
+        compteur_force.Set_unit_of_meas("Wh");
+        compteur_force.Set_stat_cla("total_increasing");
+        compteur_force.Set_dev_cla("energy");
+        compteur_force.Set_entity_type("sensor");
         // compteur_grid.Set_retain_flag(true);
         // compteur_grid.Set_expire_after(true);
         

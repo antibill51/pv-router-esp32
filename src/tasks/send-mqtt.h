@@ -53,6 +53,7 @@ extern System sysvar;
       extern MQTT temperature;
       extern MQTT device_alarm_temp;
       extern MQTT compteur_route;
+      extern MQTT compteur_force;
       
       #ifdef HARDWARE_MOD
             extern MQTT power_factor;
@@ -67,6 +68,7 @@ int Relays_mqtt_send = 0;
 float WHtempgrid=0;
 float WHtempinject=0;
 float WHrouted=0;
+float WHforced=0;
 
 long beforetime; 
 #define timemilli 3.6e+6 
@@ -100,8 +102,13 @@ void send_to_mqtt(void * parameter){ // NOSONAR
                   float wattheure = (timemesure * abs(gDisplayValues.watt) / timemilli) ;  
                   float wattrouted = (timemesure * abs(gDisplayValues.puissance_route) / timemilli) ;  
             #ifndef LIGHT_FIRMWARE
-                  WHrouted += wattrouted; 
-                  compteur_route.send(String(WHrouted));
+                  if (programme.run) {
+                        WHforced += wattrouted;
+                        compteur_force.send(String(WHforced));
+                  } else {
+                        WHrouted += wattrouted;
+                        compteur_route.send(String(WHrouted));
+                  }
 
                   if (configmqtt.DOMOTICZ) {Mqtt_send_DOMOTICZ(String(config.IDX), String(int(gDisplayValues.watt)));  }
                   if ((configmqtt.HA) || ( configmqtt.JEEDOM)) {
