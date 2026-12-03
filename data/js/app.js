@@ -625,11 +625,7 @@ const App = {
       params.set('idxdallas', document.getElementById('IDXDALLAS').value);
       params.set('EM', document.getElementById('EM').value);
       try {
-        await fetch('/get', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: params.toString(),
-        });
+        await fetch('/get?' + params.toString());
         this.showStatus('mqtt-status', this.t('status.applied'));
       } catch (e) { this.showStatus('mqtt-status', this.t('status.error'), true); }
     });
@@ -698,7 +694,7 @@ const App = {
     // Load
     for (const t of tabs) {
       try {
-        const res = await fetch('/getminuteur?' + t);
+        const res = await fetch('/getminiteur?' + t);
         const data = await res.json();
         ['heure_demarrage', 'heure_arret', 'temperature', 'puissance'].forEach(f => {
           const el = document.getElementById(f + '_' + t);
@@ -718,7 +714,7 @@ const App = {
         const pEl = document.getElementById('puissance_' + t);
         if (pEl) params.set('puissance', pEl.value);
         try {
-          await fetch('/setminuteur?' + t + '&' + params.toString());
+          await fetch('/setminiteur?' + t + '&' + params.toString());
           this.showStatus('minuteur-status', this.t('status.applied_target', { target: labels[t] }));
         } catch (err) { this.showStatus('minuteur-status', this.t('status.error'), true); }
       });
@@ -879,10 +875,10 @@ const App = {
     const requests = [
       { title: this.t('backup.req.general'), url: '/config', key: 'general' },
       { title: this.t('backup.req.mqtt'), url: '/getmqtt', key: 'mqtt' },
-      { title: this.t('backup.req.timer_dimmer'), url: '/getminuteur?dimmer', key: 'dimmer_timer' },
-      { title: this.t('backup.req.timer_batterie'), url: '/getminuteur?batterie', key: 'batterie_timer' },
-      { title: this.t('backup.req.timer_relay1'), url: '/getminuteur?relay1', key: 'relay1_timer' },
-      { title: this.t('backup.req.timer_relay2'), url: '/getminuteur?relay2', key: 'relay2_timer' },
+      { title: this.t('backup.req.timer_dimmer'), url: '/getminiteur?dimmer', key: 'dimmer_timer' },
+      { title: this.t('backup.req.timer_batterie'), url: '/getminiteur?batterie', key: 'batterie_timer' },
+      { title: this.t('backup.req.timer_relay1'), url: '/getminiteur?relay1', key: 'relay1_timer' },
+      { title: this.t('backup.req.timer_relay2'), url: '/getminiteur?relay2', key: 'relay2_timer' },
     ];
 
     const backup = {};
@@ -937,10 +933,10 @@ const App = {
     const requests = [
       { title: this.t('backup.req.general'), url: '/config', key: 'general' },
       { title: this.t('backup.req.mqtt'), url: '/getmqtt', key: 'mqtt' },
-      { title: this.t('backup.req.timer_dimmer'), url: '/getminuteur?dimmer', key: 'dimmer_timer' },
-      { title: this.t('backup.req.timer_batterie'), url: '/getminuteur?batterie', key: 'batterie_timer' },
-      { title: this.t('backup.req.timer_relay1'), url: '/getminuteur?relay1', key: 'relay1_timer' },
-      { title: this.t('backup.req.timer_relay2'), url: '/getminuteur?relay2', key: 'relay2_timer' },
+      { title: this.t('backup.req.timer_dimmer'), url: '/getminiteur?dimmer', key: 'dimmer_timer' },
+      { title: this.t('backup.req.timer_batterie'), url: '/getminiteur?batterie', key: 'batterie_timer' },
+      { title: this.t('backup.req.timer_relay1'), url: '/getminiteur?relay1', key: 'relay1_timer' },
+      { title: this.t('backup.req.timer_relay2'), url: '/getminiteur?relay2', key: 'relay2_timer' },
     ];
     const backup = {};
     let hasError = false;
@@ -1066,7 +1062,7 @@ const App = {
       const params = new URLSearchParams();
       for (const [k, v] of Object.entries(data[field])) params.set(k, v);
       try {
-        await fetch('/setminuteur?' + type + '&' + params.toString());
+        await fetch('/setminiteur?' + type + '&' + params.toString());
         this.replaceLastLog(log, this.t('backup.ok', { title: label }), 'success');
       } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: label }), 'danger'); }
     }
