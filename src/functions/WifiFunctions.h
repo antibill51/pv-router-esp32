@@ -39,7 +39,9 @@ void WIFIDimmerIP(WiFiEvent_t event, WiFiEventInfo_t info) {
 }
 
 void APConnect() {
-  if (!AP) {
+  static bool ap_started = false;
+  if (!ap_started) {
+    ap_started = true;
     WiFi.onEvent(WiFiEvent);
     WiFi.onEvent(WiFiGotIP, WiFiEvent_t::ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED);
     Serial.println(WiFi.macAddress());

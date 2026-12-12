@@ -10,6 +10,7 @@
 
 extern Configmodule configmodule; 
 extern Mqtt configmqtt; 
+extern Dallas dallas; 
 
 extern MQTT device_dimmer;
 extern MQTT device_routed;
@@ -143,7 +144,13 @@ void HA_discover(){
         device_charge2.send(String(config.charge2));
         device_charge3.send(String(config.charge3));
         
-        discovery_temp = false;
+        if (dallas.detect) {
+                temperature.HA_discovery();
+                device_alarm_temp.HA_discovery();
+                discovery_temp = true;
+        } else {
+                discovery_temp = false;
+        }
         }
 }
 

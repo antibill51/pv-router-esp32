@@ -74,14 +74,6 @@ if ( !ds.search(dallas.addr)) {
       logging.Set_log_init(String(dallas.present, HEX).c_str());
       logging.Set_log_init("\r\n");
 
-#ifndef LIGHT_FIRMWARE
-  if (!discovery_temp) {
-    discovery_temp = true;
-    temperature.HA_discovery();
-    device_alarm_temp.HA_discovery();
-  }
-#endif
-
   return true;
    
   }

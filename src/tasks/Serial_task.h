@@ -22,7 +22,8 @@ void serial_read_task(void * parameter){ // NOSONAR
       // remonté comme quoi le service serial est arrêté
       logging.Set_log_init("Serial service stopped\r\n");
       Serial.println("Serial service stopped");
-      gDisplayValues.serial_timeout ++ ;
+      task_mem.task_serial_read_task = 5000;
+      vTaskDelete(NULL);
     }
 
     logging.clean_log_init();
