@@ -759,6 +759,17 @@ if (config.dimmerlocal) {
     } 
     else { 
       // minuteur à l'arret
+      static unsigned long last_cible_update = 0;
+      if (last_cible_update == 0 || millis() - last_cible_update >= 60000UL) {
+        last_cible_update = millis();
+        if (programme.update_heure_cible(gDisplayValues.temperature, config.charge)) {
+          char buf[96];
+          snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)",
+                   programme.heure_demarrage, programme.last_duree_min,
+                   gDisplayValues.temperature, programme.temperature, programme.volume_cumulus);
+          logging.Set_log_init(buf, true);
+        }
+      }
       if (programme.start_progr()){ 
         unified_dimmer.set_power(config.localfuse);
         delay (50);

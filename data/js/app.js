@@ -14,9 +14,13 @@ const App = {
     this.initClock();
     this.initMenuToggle();
     this.initLang();
-    this.initScreenToggle();
+    if (typeof this.initScreenToggle === 'function') this.initScreenToggle();
     this.initReboot();
-    this.route(location.hash || '#dashboard');
+    const initialHash = location.hash || '#dashboard';
+    this.route(initialHash);
+    if (initialHash !== '#dashboard') {
+      fetch('/state').then(r => r.json()).then(d => this.updateSidebar(d)).catch(() => {});
+    }
     window.addEventListener('hashchange', () => this.route(location.hash));
     document.addEventListener('langchange', () => {
       if (this.currentPage) this.route('#' + this.currentPage);
@@ -270,6 +274,10 @@ const App = {
         : this.t('state.boost_max', { max: mt });
     }
 
+    this.updateSidebar(d);
+  },
+
+  updateSidebar(d) {
     // Sidebar info
     const v = document.getElementById('sidebar-version');
     if (v && d.version) v.textContent = d.version;
@@ -547,7 +555,6 @@ const App = {
             <div class="form-row">
               <div class="form-group"><label>${this.t('form.server')}</label><input type="text" class="form-control" id="server"></div>
               <div class="form-group"><label>${this.t('form.port')}</label><input type="number" class="form-control" id="port" min="1" max="65535" step="1"></div>
-              <div class="form-group"><label>${this.t('form.topic')}</label><input type="text" class="form-control" id="topic"></div>
             </div>
             <div class="form-row">
               <div class="form-group"><label>${this.t('form.user')}</label><input type="text" class="form-control" id="user"></div>
@@ -555,10 +562,11 @@ const App = {
             </div>
           </div>
         </div>
-        <div class="card" style="margin-bottom:1rem">
+        <div class="card" id="card-domoticz-idx" style="margin-bottom:1rem;display:none">
           <div class="card-header">${this.t('card.domoticz_idx')}</div>
           <div class="card-body">
             <div class="form-row">
+              <div class="form-group"><label>${this.t('form.topic')}</label><input type="text" class="form-control" id="topic"></div>
               <div class="form-group"><label>${this.t('form.idx_grid_label')}</label><input type="number" class="form-control" id="IDX" min="0" max="65535" step="1"></div>
               <div class="form-group"><label>${this.t('form.idx_routed_label')}</label><input type="number" class="form-control" id="IDXDIMMER" min="0" max="65535" step="1"></div>
               <div class="form-group"><label>${this.t('form.idx_dallas_label')}</label><input type="number" class="form-control" id="IDXDALLAS" min="0" max="65535" step="1"></div>
@@ -571,6 +579,14 @@ const App = {
             <div class="form-check">
               <input type="checkbox" id="HA">
               <label for="HA">${this.t('form.activate_ha')}</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" id="JEEDOM">
+              <label for="JEEDOM">Jeedom</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" id="DOMOTICZ">
+              <label for="DOMOTICZ">Domoticz</label>
             </div>
           </div>
         </div>
@@ -592,6 +608,14 @@ const App = {
       </form>
     `;
 
+    const updateMqttVisibility = () => {
+      const domoticzCard = document.getElementById('card-domoticz-idx');
+      const domoticzCb = document.getElementById('DOMOTICZ');
+      if (domoticzCard && domoticzCb) {
+        domoticzCard.style.display = domoticzCb.checked ? '' : 'none';
+      }
+    };
+
     try {
       const res = await fetch('/getmqtt');
       const data = await res.json();
@@ -602,13 +626,18 @@ const App = {
           else el.value = data[key];
         }
       }
+      updateMqttVisibility();
     } catch (e) { console.error('MQTT load error:', e); }
 
     // Checkboxes via servermode
-    ['MQTT', 'HA', 'TRI'].forEach(id => {
-      document.getElementById(id).addEventListener('change', () => {
-        fetch('/get?servermode=' + id);
-      });
+    ['MQTT', 'HA', 'JEEDOM', 'DOMOTICZ', 'TRI'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('change', () => {
+          fetch('/get?servermode=' + id);
+          if (id === 'DOMOTICZ') updateMqttVisibility();
+        });
+      }
     });
 
     document.getElementById('btn-apply-mqtt').addEventListener('click', async () => {
@@ -656,7 +685,25 @@ const App = {
           ${tabs.map((t, i) => `
             <div class="tab-panel ${i === 0 ? 'active' : ''}" id="tab-${t}">
               <form id="form-${t}">
-                <div class="form-row">
+                <div class="form-row" style="margin-bottom:.5rem;align-items:center">
+                  <div class="form-group">
+                    <div class="checkbox-group">
+                      <input type="checkbox" id="mode_cible_${t}">
+                      <label for="mode_cible_${t}" style="margin:0">Mode heure cible (calcul auto)</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-row" id="cible_fields_${t}" style="display:none">
+                  <div class="form-group">
+                    <label>Heure cible (HH:MM)</label>
+                    <input type="text" class="form-control" id="heure_cible_${t}" placeholder="HH:MM" value="06:00">
+                  </div>
+                  <div class="form-group">
+                    <label>Volume cumulus (L)</label>
+                    <input type="number" class="form-control" id="volume_cumulus_${t}" min="10" max="1000" value="200">
+                  </div>
+                </div>
+                <div class="form-row" id="classic_fields_${t}">
                   <div class="form-group">
                     <label>${this.t('form.heure_demarrage')}</label>
                     <input type="text" class="form-control" id="heure_demarrage_${t}" placeholder="HH:MM">
@@ -665,6 +712,8 @@ const App = {
                     <label>${this.t('form.heure_arret')}</label>
                     <input type="text" class="form-control" id="heure_arret_${t}" placeholder="HH:MM">
                   </div>
+                </div>
+                <div class="form-row">
                   <div class="form-group">
                     <label>${t === 'batterie' ? this.t('form.battery_temp') : this.t('form.temperature_consigne')}</label>
                     <input type="number" class="form-control" id="temperature_${t}">
@@ -691,15 +740,30 @@ const App = {
       });
     });
 
+    const toggleCible = (t) => {
+      const cb = document.getElementById('mode_cible_' + t);
+      const checked = cb ? cb.checked : false;
+      const cf = document.getElementById('cible_fields_' + t);
+      const clf = document.getElementById('classic_fields_' + t);
+      if (cf) cf.style.display = checked ? '' : 'none';
+      if (clf) clf.style.display = checked ? 'none' : '';
+    };
+
     // Load
     for (const t of tabs) {
       try {
         const res = await fetch('/getminiteur?' + t);
         const data = await res.json();
-        ['heure_demarrage', 'heure_arret', 'temperature', 'puissance'].forEach(f => {
+        ['heure_demarrage', 'heure_arret', 'temperature', 'puissance', 'volume_cumulus', 'heure_cible'].forEach(f => {
           const el = document.getElementById(f + '_' + t);
           if (el && data[f] !== undefined) el.value = data[f];
         });
+        const mcEl = document.getElementById('mode_cible_' + t);
+        if (mcEl) {
+          mcEl.checked = !!data.mode_cible;
+          mcEl.addEventListener('change', () => toggleCible(t));
+        }
+        toggleCible(t);
       } catch (e) { console.error('Minuteur load:', e); }
     }
 
@@ -713,6 +777,12 @@ const App = {
         params.set('temperature', document.getElementById('temperature_' + t).value);
         const pEl = document.getElementById('puissance_' + t);
         if (pEl) params.set('puissance', pEl.value);
+        const mcEl = document.getElementById('mode_cible_' + t);
+        if (mcEl) params.set('mode_cible', mcEl.checked ? '1' : '0');
+        const vcEl = document.getElementById('volume_cumulus_' + t);
+        if (vcEl) params.set('volume_cumulus', vcEl.value);
+        const hcEl = document.getElementById('heure_cible_' + t);
+        if (hcEl) params.set('heure_cible', hcEl.value);
         try {
           await fetch('/setminiteur?' + t + '&' + params.toString());
           this.showStatus('minuteur-status', this.t('status.applied_target', { target: labels[t] }));

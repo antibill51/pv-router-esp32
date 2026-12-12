@@ -40,6 +40,11 @@ struct Programme {
     char heure_demarrage[6]; // NOSONAR
     char heure_arret[6]; // NOSONAR
     int temperature=50;
+    bool mode_cible = false;
+    int volume_cumulus = 200;
+    char heure_cible[6] = "06:00"; // NOSONAR
+    char last_heure_cible_log[6] = ""; // NOSONAR
+    int last_duree_min = 0;
     bool run; 
     int heure;
     int minute;
@@ -64,6 +69,9 @@ struct Programme {
         doc["heure_demarrage"] = heure_demarrage;
         doc["heure_arret"] = heure_arret;
         doc["temperature"] = temperature;
+        doc["mode_cible"] = mode_cible;
+        doc["volume_cumulus"] = volume_cumulus;
+        doc["heure_cible"] = heure_cible;
         
           // Open file for writing
         File configFile = SPIFFS.open(name_minuteur, "w");
@@ -104,8 +112,43 @@ struct Programme {
                 doc["heure_arret"] | "", // <- source
                 sizeof(heure_arret));         // <- destination's capacity
         temperature = doc["temperature"] | 50 ; /// defaut à 50 °
+        mode_cible = doc["mode_cible"] | false;
+        volume_cumulus = doc["volume_cumulus"] | 200;
+        strlcpy(heure_cible, doc["heure_cible"] | "06:00", sizeof(heure_cible));
         configFile.close();
-      return true;    
+      return true;
+  }
+
+  /// Calcule heure_demarrage et heure_arret à partir de heure_cible, volume_cumulus, temperature cible et T_actuelle
+  /// Retourne true si heure_demarrage a changé
+  public:bool update_heure_cible(float temp_actuelle, int charge_w) {
+    if (!mode_cible || check_data(heure_cible)) return false;
+    int hc = 0, mc = 0;
+    if (sscanf(heure_cible, "%d:%d", &hc, &mc) != 2) return false;
+    snprintf(heure_arret, sizeof(heure_arret), "%02d:%02d", hc, mc);
+
+    if (temp_actuelle <= -50.0f || charge_w <= 0 || volume_cumulus <= 0) return false;
+    float delta_t = (float)temperature - temp_actuelle;
+    if (delta_t <= 0.0f) {
+      last_duree_min = 0;
+      strlcpy(heure_demarrage, heure_arret, sizeof(heure_demarrage));
+    } else {
+      float e_wh = (float)volume_cumulus * 1.163f * delta_t;
+      int duree_min = (int)ceilf((e_wh / (float)charge_w) * 60.0f);
+      if (duree_min < 1) duree_min = 1;
+      if (duree_min > 720) duree_min = 720;
+      last_duree_min = duree_min;
+
+      int total_cible = hc * 60 + mc;
+      int total_debut = (total_cible - duree_min + 1440) % 1440;
+      snprintf(heure_demarrage, sizeof(heure_demarrage), "%02d:%02d", total_debut / 60, total_debut % 60);
+    }
+
+    if (strcmp(heure_demarrage, last_heure_cible_log) != 0) {
+      strlcpy(last_heure_cible_log, heure_demarrage, sizeof(last_heure_cible_log));
+      return true;
+    }
+    return false;
   }
 
   void commande_run(){

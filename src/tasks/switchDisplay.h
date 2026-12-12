@@ -36,6 +36,18 @@ void switchDisplay(void * parameter){ // NOSONAR
       }
 
     /// si option = 0 --> on/off écran 
+    if (gDisplayValues.screenbutton) {
+      // Filtrage anti-glitch : vérifier que le bouton est réellement maintenu LOW
+      if (digitalRead(SWITCH) != LOW) {
+        gDisplayValues.screenbutton = false;
+      } else {
+        vTaskDelay(pdMS_TO_TICKS(50));
+        if (digitalRead(SWITCH) != LOW) {
+          gDisplayValues.screenbutton = false;
+        }
+      }
+    }
+
     if (gDisplayValues.option == 0 ) {
       if (gDisplayValues.screenbutton || gDisplayValues.screenstate == HIGH ){ // if right button is pressed or HTTP call 
           if (digitalRead(TFT_PIN)==HIGH) {             // and the status flag is LOW

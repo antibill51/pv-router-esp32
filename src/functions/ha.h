@@ -110,9 +110,9 @@ char cmd_t[93]; //9+topic_Xlyric + entity_type + default_entity_id -2
       }
       
       if (strcmp(entity_type, "sensor") == 0) {
-          root["dev_cla"] = dev_cla;
-          root["unit_of_meas"] = unit_of_meas;
-          root["stat_cla"] = stat_cla;
+          if (!dev_cla.isEmpty()) root["dev_cla"] = dev_cla;
+          if (!unit_of_meas.isEmpty()) root["unit_of_meas"] = unit_of_meas;
+          if (!stat_cla.isEmpty()) root["stat_cla"] = stat_cla;
           root["val_tpl"] = value_template;
       }
       else if (strcmp(entity_type, "switch") == 0) {
@@ -212,7 +212,7 @@ public:
       // logging.Set_log_init("\r\n");
 
       int status;
-      status = client.publish(topic, 1, false, output);
+      status = client.publish(topic, 1, true, output);
       // status = client.publish(topic, 1, false, output.c_str());
 
       if (status == 0) {

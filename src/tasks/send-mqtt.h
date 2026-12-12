@@ -100,14 +100,16 @@ void send_to_mqtt(void * parameter){ // NOSONAR
                   if ( Pow_mqtt_send >= 5 ) { //5 ou 2? 
                   long timemesure = start-beforetime;
                   float wattheure = (timemesure * abs(gDisplayValues.watt) / timemilli) ;  
-                  float wattrouted = (timemesure * abs(gDisplayValues.puissance_route) / timemilli) ;  
+                  float wattlocal = config.dimmerlocal ? (timemesure * abs((unified_dimmer.get_power()) * config.charge / 100.0f) / timemilli) : 0.0f;
             #ifndef LIGHT_FIRMWARE
-                  if (programme.run) {
-                        WHforced += wattrouted;
-                        compteur_force.send(String(WHforced));
-                  } else {
-                        WHrouted += wattrouted;
-                        compteur_route.send(String(WHrouted));
+                  if (config.dimmerlocal) {
+                        if (programme.run) {
+                              WHforced += wattlocal;
+                              compteur_force.send(String(WHforced));
+                        } else {
+                              WHrouted += wattlocal;
+                              compteur_route.send(String(WHrouted));
+                        }
                   }
 
                   if (configmqtt.DOMOTICZ) {Mqtt_send_DOMOTICZ(String(config.IDX), String(int(gDisplayValues.watt)));  }

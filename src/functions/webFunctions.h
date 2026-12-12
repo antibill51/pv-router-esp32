@@ -165,6 +165,10 @@ server.on("/favicon.ico",  HTTP_GET, [](AsyncWebServerRequest *request){
     request->send(SPIFFS, "/favicon.ico", "image/png");
   });
 
+server.on("/icons.svg", HTTP_GET, [](AsyncWebServerRequest *request){
+    request->send(SPIFFS, "/icons.svg", "image/svg+xml");
+  });
+
 server.on("/fa-solid-900.woff2", HTTP_GET, [](AsyncWebServerRequest *request){
       compress_html(request, "/fa-solid-900.woff2.gz", "text/css");
   });
@@ -447,6 +451,10 @@ server.on("/get", HTTP_ANY, [] (AsyncWebServerRequest *request) {
               if (request->hasParam("heure_demarrage")) { request->getParam("heure_demarrage")->value().toCharArray(programme.heure_demarrage,6);  }
               if (request->hasParam("heure_arret")) { request->getParam("heure_arret")->value().toCharArray(programme.heure_arret,6);  }
               if (request->hasParam("temperature")) { programme.temperature = request->getParam("temperature")->value().toInt();   }
+              if (request->hasParam("mode_cible")) { programme.mode_cible = (request->getParam("mode_cible")->value() == "1" || request->getParam("mode_cible")->value() == "true"); }
+              if (request->hasParam("volume_cumulus")) { programme.volume_cumulus = request->getParam("volume_cumulus")->value().toInt(); }
+              if (request->hasParam("heure_cible")) { request->getParam("heure_cible")->value().toCharArray(programme.heure_cible, 6); }
+              programme.update_heure_cible(gDisplayValues.temperature, config.charge);
               programme.saveProgramme();
         request->send(200, "application/json",  getMinuteur(programme));  
       }
@@ -464,6 +472,9 @@ String getMinuteur(const Programme& minuteur) {
     doc["heure_demarrage"] = minuteur.heure_demarrage;
     doc["heure_arret"] = minuteur.heure_arret;
     doc["temperature"] = minuteur.temperature;
+    doc["mode_cible"] = minuteur.mode_cible;
+    doc["volume_cumulus"] = minuteur.volume_cumulus;
+    doc["heure_cible"] = minuteur.heure_cible;
     doc["heure"] = timeinfo.tm_hour;
     doc["minute"] = timeinfo.tm_min;;
 
