@@ -17,11 +17,15 @@ extern Config config;
 extern Memory task_mem; 
 
 void switchDisplay(void * parameter){ // NOSONAR
-  int timer = millis();
-  int timeroptions ;
+  unsigned long timer = millis();
+  unsigned long timeroptions = millis();
   for(;;) {
+    if (ota_in_progress) {
+      vTaskDelay(pdMS_TO_TICKS(1000));
+      continue;
+    }
     if (digitalRead(TFT_PIN)==HIGH && config.ScreenTime !=0 ) { 
-        if ( millis() > timer + config.ScreenTime*1000 ) {
+        if ( (millis() - timer) >= (unsigned long)config.ScreenTime * 1000UL ) {
           digitalWrite(TFT_PIN,LOW);
         }
     }
@@ -30,7 +34,10 @@ void switchDisplay(void * parameter){ // NOSONAR
     if ( gDisplayValues.nextbutton ) {
       gDisplayValues.nextbutton = false; 
       digitalWrite(TFT_PIN,HIGH);
-      call_display(); 
+      if (displayMutex == NULL || xSemaphoreTake(displayMutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+        call_display();
+        if (displayMutex != NULL) xSemaphoreGive(displayMutex);
+      }
       timeroptions = millis();  
       timer = millis();
       }
@@ -78,10 +85,13 @@ void switchDisplay(void * parameter){ // NOSONAR
                   // flip screen
                   config.flip = !config.flip; 
                   #ifdef  TTGO
-                  if (config.flip) display.setRotation(3);
-                  else display.setRotation(1);
-                  gDisplayValues.option = 0 ;
-                  call_display(); 
+                  if (displayMutex == NULL || xSemaphoreTake(displayMutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+                    if (config.flip) display.setRotation(3);
+                    else display.setRotation(1);
+                    gDisplayValues.option = 0 ;
+                    call_display(); 
+                    if (displayMutex != NULL) xSemaphoreGive(displayMutex);
+                  }
                   logging.Set_log_init(config.saveConfiguration().c_str(),true);  ///save configuration
                   #endif
             break;
@@ -90,11 +100,17 @@ void switchDisplay(void * parameter){ // NOSONAR
                 config.polarity = !config.polarity;
                 config.sauve_polarity();
                 gDisplayValues.option = 0 ;
-                call_display(); 
+                if (displayMutex == NULL || xSemaphoreTake(displayMutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+                  call_display(); 
+                  if (displayMutex != NULL) xSemaphoreGive(displayMutex);
+                }
             break;
           default:
                 gDisplayValues.option = 0 ;
-                call_display(); 
+                if (displayMutex == NULL || xSemaphoreTake(displayMutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+                  call_display(); 
+                  if (displayMutex != NULL) xSemaphoreGive(displayMutex);
+                }
             break;
           // ajouter d'autres cas pour chaque option disponible
         }
@@ -102,7 +118,7 @@ void switchDisplay(void * parameter){ // NOSONAR
       }
 
       /// si rien n'est fait pendant 10s retour à l'affichage d'origine ( et option != 0 )
-      if (millis() > timeroptions + 10000 ) {   
+      if ((millis() - timeroptions) >= 10000UL ) {   
         timeroptions = millis(); 
         gDisplayValues.option = 0 ; 
       }

@@ -20,6 +20,10 @@ extern Memory task_mem;
 
 void dallasread(void * parameter){
   for (;;){
+    if (ota_in_progress) {
+      vTaskDelay(pdMS_TO_TICKS(1000));
+      continue;
+    }
     if (dallas.detect) {
     float Old_temperature = gDisplayValues.temperature;
     gDisplayValues.temperature = CheckTemperature("Inside : ", dallas.addr); 

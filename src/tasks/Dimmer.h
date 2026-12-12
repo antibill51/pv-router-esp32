@@ -55,6 +55,10 @@ extern Memory task_mem;
 
 void updateDimmer(void * parameter){
   for (;;){
+  if (ota_in_progress) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    continue;
+  }
   gDisplayValues.task = true;
 #if WIFI_ACTIVE == true
     /// application de la consigne de puissance uniquement si le minuteur n'est pas actif et que la dallas n'est pas perdu
@@ -78,7 +82,7 @@ void updateDimmer(void * parameter){
         gDisplayValues.puissance_route = local_power + child_power;
 
         /// Actualisation de gDisplayValues.dimmer à chaque requêtage du dimmer enfant
-        gDisplayValues.dimmer = gDisplayValues.puissance_route * 100/config.charge;
+        gDisplayValues.dimmer = (config.charge > 0) ? (gDisplayValues.puissance_route * 100 / config.charge) : 0;
 
         #else
             gDisplayValues.puissance_route = config.charge * gDisplayValues.dimmer/100; // watts

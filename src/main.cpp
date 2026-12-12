@@ -183,8 +183,18 @@ uint32_t lastDisconnect = 0;
 uint32_t lastConnectAttempt = 0;
 uint32_t currentMillis = 0;
 
+SemaphoreHandle_t adcMutex = NULL;
+SemaphoreHandle_t logMutex = NULL;
+SemaphoreHandle_t displayMutex = NULL;
+volatile bool ota_in_progress = false;
+volatile bool need_ha_discover = false;
+bool mqtt_initialized = false;
+
 void setup()
 {
+  adcMutex = xSemaphoreCreateMutex();
+  logMutex = xSemaphoreCreateMutex();
+  displayMutex = xSemaphoreCreateMutex();
   #if DEBUG == true
     Serial.begin(115200);
   #endif 
@@ -364,8 +374,9 @@ ntpinit();
 /// chargement des conf de minuteries
   Serial.println("Loading minuterie");
   programme.Set_name("/dimmer");
-  programme.loadProgramme();
-  programme.saveProgramme();
+  if (!programme.loadProgramme()) {
+    programme.saveProgramme();
+  }
 
   // Initialize Dimmer State 
   gDisplayValues.dimmer = 0;
@@ -556,22 +567,27 @@ ntpinit();
 
 
       #if WEBSSERVER == true
+        Update.onProgress([](size_t progress, size_t total) {
+          if (!ota_in_progress) {
+            ota_in_progress = true;
+            dimmer1.setPower(0);
+            dimmer1.setState(OFF);
+            detachInterrupt(zerocross);
+          }
+        });
         AsyncElegantOTA.begin(&server);
         server.begin(); 
       #endif
   #ifndef LIGHT_FIRMWARE
       if (!AP) {
           if (config.mqtt) {
-            // Mqtt_init();
            /// connexion MQTT 
             init_MQTT_sensor(); // utile pour jeedom et HA
             // HA autoconf
             if (configmqtt.HA) {init_HA_sensor();} // complément de init_MQTT_sensor pour HA
-            // async_mqtt_init();
-            // connectToMqtt();
-            // delay(1000); 
-            // reconnect();
-
+            async_mqtt_init();
+            mqtt_initialized = true;
+            connectToMqtt();
           }
       }
   #endif
@@ -607,7 +623,9 @@ constexpr const int bufferSize = 150; // Taille du tampon pour stocker le messag
 char raison[bufferSize];     
 snprintf(raison, bufferSize, "restart : %s", logging.loguptime()); 
 #ifndef LIGHT_FIRMWARE 
-  client.publish((topic_Xlyric+"panic").c_str(),1,true,raison);
+  if (!AP && config.mqtt && client.connected()) {
+    client.publish((topic_Xlyric+"panic").c_str(),1,true,raison);
+  }
 #endif
 
 
@@ -617,6 +635,10 @@ snprintf(raison, bufferSize, "restart : %s", logging.loguptime());
 /// @brief / Loop function
 void loop()
 {
+  if (ota_in_progress) {
+    vTaskDelay(pdMS_TO_TICKS(500));
+    return;
+  }
 
 
 
@@ -669,24 +691,20 @@ void loop()
           if (config.mqtt) {
 
             currentMillis = millis();
-            if (!client.connected() && currentMillis - lastDisconnect > MQTT_LAST_DISCONNECT_DELAY && currentMillis - lastConnectAttempt > MQTT_LAST_CONNECT_DELAY) { // 10 sec en millisecondes
+            if (!client.connected() && currentMillis - lastDisconnect > MQTT_LAST_DISCONNECT_DELAY && currentMillis - lastConnectAttempt > MQTT_LAST_CONNECT_DELAY) {
                 lastConnectAttempt = millis();
                 logging.Set_log_init("Connexion MQTT (loop)\r\n",true);
-                async_mqtt_init();
-                delay(1000);
+                if (!mqtt_initialized) {
+                  async_mqtt_init();
+                  mqtt_initialized = true;
+                }
                 connectToMqtt();
-                delay(5000);
-                HA_discover();
             }
 
-            // if (!client.connected() && (WiFi.status() == WL_CONNECTED )) { 
-            //   connectToMqtt();
-            //   delay(1000);
-            //   HA_discover();
-            //   discovery_temp = false;
-            //   }
-          // client.loop();
-          
+            if (client.connected() && need_ha_discover) {
+                need_ha_discover = false;
+                HA_discover();
+            }
           }
 
       #endif
@@ -697,12 +715,10 @@ void loop()
 
 //// surveillance des fuites mémoires 
 #ifndef LIGHT_FIRMWARE
-//   client.publish(("memory/"+gDisplayValues.pvname).c_str(), String(esp_get_free_heap_size()).c_str()) ;
-//   client.publish(("memory/"+gDisplayValues.pvname + " min free").c_str(), String(esp_get_minimum_free_heap_size()).c_str()) ;
-
-  client.publish((topic_Xlyric+"memory").c_str(),1,true, String(esp_get_free_heap_size()).c_str()) ;
-  client.publish((topic_Xlyric+"min free").c_str(),1,true, String(esp_get_minimum_free_heap_size()).c_str()) ;
-
+  if (!AP && config.mqtt && client.connected()) {
+    client.publish((topic_Xlyric+"memory").c_str(),1,true, String(esp_get_free_heap_size()).c_str()) ;
+    client.publish((topic_Xlyric+"min free").c_str(),1,true, String(esp_get_minimum_free_heap_size()).c_str()) ;
+  }
 #endif
 
  
@@ -764,7 +780,7 @@ if (config.dimmerlocal) {
         last_cible_update = millis();
         if (programme.update_heure_cible(gDisplayValues.temperature, config.charge)) {
           char buf[96];
-          snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)",
+          snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)\r\n",
                    programme.heure_demarrage, programme.last_duree_min,
                    gDisplayValues.temperature, programme.temperature, programme.volume_cumulus);
           logging.Set_log_init(buf, true);
@@ -892,11 +908,12 @@ void connect_to_wifi() {
 
 void handler_before_reset() {
   #ifndef LIGHT_FIRMWARE
-  const int bufferSize = 150; // Taille du tampon pour stocker le message
-  char raison[bufferSize];
-  snprintf(raison, bufferSize, "reboot handler: %s ",logging.loguptime()); 
-  
-  client.publish((topic_Xlyric+"panic").c_str(),1,true,raison);
+  if (!AP && config.mqtt && client.connected()) {
+    const int bufferSize = 150;
+    char raison[bufferSize];
+    snprintf(raison, bufferSize, "reboot handler: %s ",logging.loguptime()); 
+    client.publish((topic_Xlyric+"panic").c_str(),1,true,raison);
+  }
   #endif
 }
 

@@ -33,9 +33,16 @@ extern Memory task_mem;
 
 void updateDisplay(void* parameter) {
   for (;;) {
+     if (ota_in_progress) {
+       vTaskDelay(pdMS_TO_TICKS(1000));
+       continue;
+     }
      if ( gDisplayValues.option == 0 && digitalRead(TFT_PIN)==HIGH){
-      call_display();
-      }
+       if (displayMutex == NULL || xSemaphoreTake(displayMutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+         call_display();
+         if (displayMutex != NULL) xSemaphoreGive(displayMutex);
+       }
+     }
       task_mem.task_updateDisplay = uxTaskGetStackHighWaterMark(nullptr);
       // Sleep for 4 seconds (with ±30ms jitter), then update display again!
       vTaskDelay(pdMS_TO_TICKS(4000 + (esp_random() % 61) - 30));

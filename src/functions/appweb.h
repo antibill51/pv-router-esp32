@@ -97,20 +97,24 @@ String oscilloscope() {
   middleoscillo = sigma / oscillo_freqmesure ;
 
   #else  
-    frontmod();
-
+    if (adcMutex != NULL && xSemaphoreTake(adcMutex, pdMS_TO_TICKS(250)) != pdTRUE) {
+      return "[]";
+    }
+    const int ref_v0 = (int)value0;
     while ( timer < oscillo_freqmesure ) {
-      //temp =  analogRead(ADC_INPUT) - value0; signe = analogRead(ADC_PORTEUSE) - value0 ;
-      temp =  adc1_get_raw((adc1_channel_t)4) - value0 ; signe = adc1_get_raw((adc1_channel_t)5) - value0;
-      retour += String(timer) + "," + String(signe) + "," + String(temp) + "],[" ; 
-      timer ++ ;
-      delayMicroseconds (config.readtime);
-    } 
-    
-    // temp =  analogRead(ADC_INPUT) - value0; signe = analogRead(ADC_PORTEUSE) - value0;
-    temp =  adc1_get_raw((adc1_channel_t)4) - value0 ; signe = adc1_get_raw((adc1_channel_t)5) - value0;
-    retour += String(timer) + "," + String(signe) + "," + String(temp) + "]]" ;
-    middleoscillo = value0 ;
+      temp = adc1_get_raw((adc1_channel_t)4) - ref_v0;
+      signe = adc1_get_raw((adc1_channel_t)5) - ref_v0;
+      retour += String(timer) + "," + String(signe) + "," + String(temp) + "],[";
+      timer++;
+      delayMicroseconds(config.readtime);
+    }
+    temp = adc1_get_raw((adc1_channel_t)4) - ref_v0;
+    signe = adc1_get_raw((adc1_channel_t)5) - ref_v0;
+    if (adcMutex != NULL) {
+      xSemaphoreGive(adcMutex);
+    }
+    retour += String(timer) + "," + String(signe) + "," + String(temp) + "]]";
+    middleoscillo = ref_v0;
   #endif
 
   return ( retour );
@@ -212,7 +216,6 @@ String getServermode(String Servermode) {
                     }
   if ( Servermode == "JEEDOM" ) { configmqtt.JEEDOM = !configmqtt.JEEDOM; }
   if ( Servermode == "DOMOTICZ" ) { configmqtt.DOMOTICZ = !configmqtt.DOMOTICZ; }
-  if ( Servermode == "MQTT" ) { config.mqtt = !config.mqtt; }
   #endif
 
   if ( Servermode == "flip" ) {   
@@ -379,10 +382,10 @@ bool detecterEspace(const char* chaine) {
 }
 
 void serial_read() {
-  String message_get =""; 
-  int watchdog; 
+  String message_get = "";
+  int watchdog = 0;
 
-    while (Serial.available() > 0 || watchdog > 255 )
+    while (Serial.available() > 0 && watchdog < 255)
     {
       message_get = Serial.readStringUntil('\n');
       message_get.replace("\n","");

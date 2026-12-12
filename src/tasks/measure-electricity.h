@@ -55,6 +55,10 @@ int demoloop = 0;
 void measureElectricity(void * parameter) // NOSONAR
 {
     for(;;){
+      if (ota_in_progress) {
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+      }
 
        /// vérification qu'une autre task ne va pas fausser les valeurs
       long start = millis();

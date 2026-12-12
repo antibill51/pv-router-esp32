@@ -140,6 +140,10 @@ float get_power(){
 
     // pour le dimmer robotdyn et SSR Random
       config.calcul_charge();
+      if (config.charge <= 0) {
+        this->power = 0;
+        return 0;
+      }
       int power1 = dimmer1.getPower();
 
       #ifdef outputPin2

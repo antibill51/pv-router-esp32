@@ -238,6 +238,8 @@ public:
             sizeof(topic_Shelly));
 
     Shelly_tri = doc["Shelly_tri"] | false; /// récupération shelly mode triphasé ou monophasé
+    tmin = doc["tmin"] | 0;
+    inactivity = doc["inactivity"] | 0;
     configFile.close();
 
     recup_polarity();
@@ -311,6 +313,8 @@ public:
     doc["topic_Shelly"] = topic_Shelly; 
     doc["Shelly_tri"] = Shelly_tri;
     doc["SCT_13"] = SCT_13;
+    doc["tmin"] = tmin;
+    doc["inactivity"] = inactivity;
     message = "config file saved\r\n";
 
     // Serialize JSON to file
@@ -487,43 +491,71 @@ struct Logs {
 
   ///setter log_init --> ajout du texte dans la log
 public:void Set_log_init(String setter, bool logtime=false) {
+        if (logMutex != NULL && xSemaphoreTake(logMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+          return;
+        }
         // Vérifier si la longueur de la chaîne ajoutée ne dépasse pas LOG_MAX_STRING_LENGTH
         if ( strlen(setter.c_str()) + strlen(log_init) < static_cast<size_t>(MaxString) )  { 
             if (logtime) { 
-              if ( strlen(setter.c_str()) + strlen(log_init) + strlen(loguptime()) < static_cast<size_t>(MaxString))  { 
-                strcat(log_init,loguptime()); }
+              const char* ts = loguptime();
+              if ( strlen(setter.c_str()) + strlen(log_init) + strlen(ts) < static_cast<size_t>(MaxString))  { 
+                strcat(log_init, ts); }
               }
           strcat(log_init,setter.c_str());  
         } else {  
           // Si la taille est trop grande, réinitialiser le log_init
-          reset_log_init();
-        }     
+          reset_log_init_unlocked();
+        }
+        if (logMutex != NULL) {
+          xSemaphoreGive(logMutex);
+        }
       }
 
 
   ///getter log_init
-  public:String Get_log_init() {return log_init; }
+  public:String Get_log_init() {
+      if (logMutex != NULL && xSemaphoreTake(logMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        return String("");
+      }
+      String copy = String(log_init);
+      if (logMutex != NULL) {
+        xSemaphoreGive(logMutex);
+      }
+      return copy;
+  }
 
   //clean log_init
   public:void clean_log_init() {
-      if (strlen(log_init) > (LOG_MAX_STRING_LENGTH - (LOG_MAX_STRING_LENGTH/5)) ) {
-      reset_log_init();
+      if (logMutex != NULL && xSemaphoreTake(logMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        return;
       }
-
-      ///si risque de fuite mémoire
-      if (strlen(log_init) >(LOG_MAX_STRING_LENGTH - (LOG_MAX_STRING_LENGTH/50)) ) {
-      ESP.restart();  
+      size_t len = strlen(log_init);
+      if (len > (LOG_MAX_STRING_LENGTH - (LOG_MAX_STRING_LENGTH/5)) ) {
+        reset_log_init_unlocked();
+      }
+      if (logMutex != NULL) {
+        xSemaphoreGive(logMutex);
       }
   }
 
-  //reset log_init
-  public:void reset_log_init() {
+  private:void reset_log_init_unlocked() {
       log_init[0] = '\0';
       strcat(log_init,"197}11}1");
   }
 
+  //reset log_init
+  public:void reset_log_init() {
+      if (logMutex != NULL && xSemaphoreTake(logMutex, pdMS_TO_TICKS(50)) != pdTRUE) {
+        return;
+      }
+      reset_log_init_unlocked();
+      if (logMutex != NULL) {
+        xSemaphoreGive(logMutex);
+      }
+  }
+
   char *loguptime(bool day=false) {
-    static char uptime_stamp[20]; // Vous devrez définir une taille suffisamment grande pour stocker votre temps // NOSONAR
+    static char uptime_stamp[26]; // "%d/%m/%Y %H:%M:%S\t " = 21 chars + '\0' // NOSONAR
       time_t maintenant;
       time(&maintenant);
       if (day) {

@@ -7,19 +7,24 @@
 #ifdef HARDWARE_MOD // si modification hardware du PV Router (bypass diode, ADC Middle sur GPIO 39, SCT centrée sur ADC MIDDLE )
 // ADC MIDDLE = 3.3V /2
 
-    float VrmsOLD = 225; // Valeur de référence, s'ajuste avec la tension mesurée en fonction du coef PHASECAL
-    float PHASECAL = 0.2; // Coefficient permettant le lissage des valeurs de tension.  Vrms = VrmsOLD + PHASECAL * (Vrms - VrmsOLD); 
-    int timeout = 22000; // 20ms , 1 * 50Hz + 2ms marge?
-    int value0=1840; // Valeur de référence, s'ajuste avec la tension mesurée en fonction du coef PHASECAL
+    float VrmsOLD = 225.0f; // Valeur de référence, s'ajuste avec la tension mesurée en fonction du coef PHASECAL
+    float PHASECAL = 0.2f; // Coefficient permettant le lissage des valeurs de tension.  Vrms = VrmsOLD + PHASECAL * (Vrms - VrmsOLD); 
+    int timeout = 500; // 500 ms max pour 8 cycles 50Hz (160 ms nominal)
+    float value0 = 1840.0f; // Valeur de référence (float pour éviter la troncature du lissage)
 
 
-    float PVA =0 ;  //Puissance active en  VA
-    double PW = 0;   //Puissance en Watt
-    float PowerFactor = 0; // Facteur de puissance
+    float PVA = 0.0f;  // Puissance apparente en VA
+    double PW = 0.0;   // Puissance active en Watt
+    float PowerFactor = 0.0f; // Facteur de puissance (0.00 à 1.00)
     int startV; // Mesure ADC AC en début de cycle
-    double Vrms = 225; // Tension secteur RMS
-    double Irms = 0; // Intensité secteur RMS
+    double Vrms = 225.0; // Tension secteur RMS
+    double Irms = 0.0; // Intensité secteur RMS
 #endif
+
+extern SemaphoreHandle_t adcMutex;
+extern SemaphoreHandle_t logMutex;
+extern SemaphoreHandle_t displayMutex;
+extern volatile bool ota_in_progress;
 
 /**
  * Language 

@@ -70,12 +70,17 @@ float WHtempinject=0;
 float WHrouted=0;
 float WHforced=0;
 
-long beforetime; 
+unsigned long beforetime = 0; 
+bool first_mqtt_send = true;
 #define timemilli 3.6e+6 
 extern Memory task_mem; 
 
 void send_to_mqtt(void * parameter){ // NOSONAR
   for (;;){
+            if (ota_in_progress) {
+                vTaskDelay(pdMS_TO_TICKS(1000));
+                continue;
+            }
             if(!WiFi.isConnected()){   /// si pas de connexion Wifi test dans 10 s 
                 vTaskDelay(10*1000 / portTICK_PERIOD_MS);
                 continue;
@@ -87,7 +92,7 @@ void send_to_mqtt(void * parameter){ // NOSONAR
     #else
       if (config.mqtt && (WiFi.status() == WL_CONNECTED ) ){
     #endif
-        long start = millis();
+        unsigned long start = millis();
     
       #if WIFI_ACTIVE == true
                   Pow_mqtt_send ++ ;
@@ -98,7 +103,13 @@ void send_to_mqtt(void * parameter){ // NOSONAR
                        Relays_mqtt_send = 0 ;
                   }
                   if ( Pow_mqtt_send >= 5 ) { //5 ou 2? 
-                  long timemesure = start-beforetime;
+                  unsigned long timemesure = 0;
+                  if (first_mqtt_send) {
+                        first_mqtt_send = false;
+                        beforetime = start;
+                  } else {
+                        timemesure = start - beforetime;
+                  }
                   float wattheure = (timemesure * abs(gDisplayValues.watt) / timemilli) ;  
                   float wattlocal = config.dimmerlocal ? (timemesure * abs((unified_dimmer.get_power()) * config.charge / 100.0f) / timemilli) : 0.0f;
             #ifndef LIGHT_FIRMWARE

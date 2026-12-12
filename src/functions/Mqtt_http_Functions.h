@@ -12,6 +12,7 @@
 WiFiClient espClient;
 #ifndef LIGHT_FIRMWARE
 extern uint32_t lastDisconnect;
+extern volatile bool need_ha_discover;
 extern System sysvar;
   // PubSubClient client(espClient);
   // AsyncMqttClient client;
@@ -84,6 +85,7 @@ void onMqttConnect(bool sessionPresent) {
   Serial.println((command_number + "/#").c_str());
   Serial.println((command_switch + "/#").c_str());
   logging.Set_log_init("MQTT callback started \r\n",true);
+  need_ha_discover = true;
  // mqttConnected = true;
 }
 void onMqttDisconnect(espMqttClientTypes::DisconnectReason reason)
@@ -140,7 +142,7 @@ void onMqttSubscribe(uint16_t packetId, const espMqttClientTypes::SubscribeRetur
 
 void Mqtt_send_DOMOTICZ ( String idx, String value, String otherpub = "" , String name = "") {
   if (configmqtt.DOMOTICZ || configmqtt.JEEDOM ) {
-    if (idx != "0" || idx != "" ) { /// si IDX = 0 ou vide on ne fait rien
+    if (idx != "0" && idx != "" ) { /// si IDX = 0 ou vide on ne fait rien
 
       String nvalue = "0" ; 
       
@@ -233,6 +235,7 @@ void callback(const espMqttClientTypes::MessageProperties& properties, const cha
       int charge1 = doc2["charge1"]; 
       if (config.charge1 != charge1 ) {
         config.charge1 = charge1;
+        config.calcul_charge();
         device_charge1.send(String(charge1));
       }
     }
@@ -240,6 +243,7 @@ void callback(const espMqttClientTypes::MessageProperties& properties, const cha
       int charge2 = doc2["charge2"]; 
       if (config.charge2 != charge2 ) {
         config.charge2 = charge2;
+        config.calcul_charge();
         device_charge2.send(String(charge2));
       }
     }
@@ -247,6 +251,7 @@ void callback(const espMqttClientTypes::MessageProperties& properties, const cha
       int charge3 = doc2["charge3"]; 
       if (config.charge3 != charge3 ) {
         config.charge3 = charge3;
+        config.calcul_charge();
         device_charge3.send(String(charge3));
       }
     }
@@ -257,8 +262,8 @@ void callback(const espMqttClientTypes::MessageProperties& properties, const cha
     logging.Set_log_init(fixedpayload);
     logging.Set_log_init("\r\n");
     if (strcmp( fixedpayload.c_str(), "online" ) == 0) {  
-      client.disconnect();
-      logging.Set_log_init("MQTT Disconnection to resend HA discovery \r\n",true);
+      need_ha_discover = true;
+      logging.Set_log_init("HA online: resend HA discovery scheduled\r\n",true);
     }
   }
 }

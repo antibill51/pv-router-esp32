@@ -23,13 +23,10 @@ extern Logs logging;
 
   void rt_loop (unsigned long startmicro, unsigned long timer )
   {
-
-  while ( micros() <= ( startmicro + timer ) )  /// a vérifier si < permetrait encore d'affiner la mesure 
+    while ( (unsigned long)(micros() - startmicro) < timer )
       {
       delayMicroseconds(3);  // J'ai lu qu'en dessous de 3, les délais ne sont pas respectés.
       }
-
-  
   }
 
   #ifndef HARDWARE_MOD
@@ -216,99 +213,139 @@ gDisplayValues.watt = int( positive ) ;
 
   #else
     void frontmod(){
-      int temp_value0 = adc1_get_raw((adc1_channel_t)3); //Mean value. Should be at 3.3v/2
-      value0 = value0 + PHASECAL * (temp_value0 - value0); // Lissage des valeurs
+      long sum_value0 = 0;
+      constexpr int samples_v0 = 8;
+      for (int i = 0; i < samples_v0; i++) {
+        sum_value0 += adc1_get_raw((adc1_channel_t)3); // Mean value. Should be at 3.3V/2
+      }
+      float temp_value0 = (float)sum_value0 / samples_v0;
+      value0 = value0 + PHASECAL * (temp_value0 - value0); // Lissage en float (pas de troncature)
 
-      gDisplayValues.porteuse = true; 
-
+      gDisplayValues.porteuse = true;
     }
 
     void injection3(){ 
-    int base_offset = 0; // ( testé sur 3 sondes différentes à vide )  --> la base d'offset change de sens en fonction de la phase de la prise
+    if (adcMutex != NULL && xSemaphoreTake(adcMutex, pdMS_TO_TICKS(300)) != pdTRUE) {
+      return;
+    }
+
+    const int base_offset = 0;
     double temp_read;
     double temp_tension;
-    unsigned int crossCount = 0;                             //Used to measure number of times threshold is crossed.
-    unsigned int numberOfSamples = 0;                        //This is now incremented
-    const int nombre_cycle  = 8 ; /// nombre de cycle pour affiner la mesure
+    unsigned int crossCount = 0;
+    unsigned int numberOfSamples = 0;
+    const int nombre_cycle = 8; /// nombre de cycle pour affiner la mesure
+    const double ZC_HYST = 15.0; // hystérésis anti-bruit ADC autour du passage par zéro
 
-    double wait_time = 277.77 ; //  --> 1/50Hz -> /2 -> 10ms --> 18 mesures --> 555 us 
-    unsigned long startMillis;
+    const double wait_time = 277.77; // 1/50Hz / 72 mesures = 277.77 us
+    unsigned long startMicros;
+    unsigned long loopStartMs = millis();
 
+    int vcrossState = 0; // -1 négatif, +1 positif, 0 indéterminé
 
-    bool lastVCross; 
-    bool checkVCross;                  //Used to measure number of times threshold is crossed.
-
-    double Irms_temp = 0;
-    double Vrms_temp = 0;
-    double PW_temp = 0;
+    double Irms_temp = 0.0;
+    double Vrms_temp = 0.0;
+    double PW_temp = 0.0;
 
     frontmod();
 
-    startMillis = micros();   // 0ms 
-    while ((crossCount <= (nombre_cycle*2))) // && ((millis()-startMillis)<timeout))
+    startMicros = micros();
+    bool timedOut = false;
+    while (crossCount <= (unsigned int)(nombre_cycle * 2))
     {
-      numberOfSamples++;                       //Count number of times looped.
-    ///// construction du tableau de mesures  /////
+      if ((millis() - loopStartMs) > (unsigned long)timeout) {
+        timedOut = true;
+        break;
+      }
 
-        temp_read =  adc1_get_raw((adc1_channel_t)4) - value0;
-        temp_tension = adc1_get_raw((adc1_channel_t)5) - value0;
-        
-        if (crossCount>0) // On oublie volontairement le 1er cycle
-        {
-          temp_read = temp_read / config.facteur ; 
-          Irms_temp += sq(temp_read);
+      temp_read = (double)adc1_get_raw((adc1_channel_t)4) - (double)value0;
+      temp_tension = (double)adc1_get_raw((adc1_channel_t)5) - (double)value0;
 
-          temp_tension = temp_tension / config.voltage;
-          Vrms_temp += sq(temp_tension); // carré des mesures
+      // Détection passage par zéro avec hystérésis
+      int newState = vcrossState;
+      if (temp_tension > ZC_HYST) {
+        newState = 1;
+      } else if (temp_tension < -ZC_HYST) {
+        newState = -1;
+      }
 
-          PW_temp += temp_tension * temp_read;
-        }
-
-        lastVCross = checkVCross;
-        if (temp_tension >= 0) {
-          checkVCross = true;}
-        else {checkVCross = false;}
-        if (numberOfSamples==1) lastVCross = checkVCross;
-        
-        if (lastVCross != checkVCross) {
+      if (newState != 0) {
+        if (vcrossState != 0 && newState != vcrossState) {
           crossCount++;
-          if (crossCount ==1) {
+          if (crossCount == 1) {
             numberOfSamples = 0;
-            startMillis = micros();   // 0ms 
+            startMicros = micros();
           }
         }
-        rt_loop( startMillis, (wait_time * numberOfSamples) ) ; // attend le prochain top temps de mesure ( 277us * loop )
+        vcrossState = newState;
       }
-      ///// fin  construction du tableau de mesures  /////
 
-    Vrms_temp = Vrms_temp / numberOfSamples;
-    Vrms_temp = sqrt(Vrms_temp);
-    Vrms = VrmsOLD + PHASECAL * (Vrms_temp - VrmsOLD); // Lissage des valeurs
-    VrmsOLD = Vrms;
+      if (crossCount > 0 && crossCount <= (unsigned int)(nombre_cycle * 2)) {
+        numberOfSamples++;
+        if (config.facteur != 0.0) {
+          temp_read = temp_read / config.facteur;
+        }
+        Irms_temp += sq(temp_read);
 
-    Irms_temp = Irms_temp / numberOfSamples;
-    Irms = sqrt(Irms_temp);
+        if (config.voltage != 0.0) {
+          temp_tension = temp_tension / config.voltage;
+        }
+        Vrms_temp += sq(temp_tension);
+
+        PW_temp += temp_tension * temp_read;
+      }
+
+      if (crossCount == 0) {
+        delayMicroseconds(100);
+      } else {
+        rt_loop(startMicros, (unsigned long)(wait_time * numberOfSamples));
+      }
+    }
+
+    if (adcMutex != NULL) {
+      xSemaphoreGive(adcMutex);
+    }
+
+    if (timedOut || numberOfSamples < 10) {
+      gDisplayValues.porteuse = false;
+      Vrms = 0.0;
+      Irms = 0.0;
+      PVA = 0.0f;
+      PW = 0.0;
+      PowerFactor = 0.0f;
+      gDisplayValues.watt = 0;
+      return;
+    }
+
+    Vrms_temp = sqrt(Vrms_temp / (double)numberOfSamples);
+    if (!isnan(Vrms_temp) && !isinf(Vrms_temp)) {
+      Vrms = VrmsOLD + PHASECAL * (Vrms_temp - VrmsOLD);
+      VrmsOLD = (float)Vrms;
+    }
+
+    double sctRatio = (double)config.SCT_13 / 30.0;
+    Irms = sqrt(Irms_temp / (double)numberOfSamples) * sctRatio;
 
     PVA = floor(Vrms * Irms);
 
-    PW =  (PW_temp/numberOfSamples); 
+    PW = (PW_temp / (double)numberOfSamples);
+    if (config.polarity == true) {
+      PW = ((PW + base_offset) * sctRatio + config.offset);
+    } else {
+      PW = -((PW - base_offset) * sctRatio + config.offset);
+    }
 
+    if (PVA > 0.0f) {
+      float pf = floor(100.0 * fabs(PW) / (double)PVA) / 100.0;
+      if (pf > 1.0f) pf = 1.0f;
+      if (pf < 0.0f) pf = 0.0f;
+      PowerFactor = pf;
+    } else {
+      PowerFactor = 0.0f;
+    }
 
-if ( config.polarity == true ) { 
-  PW = ( ( PW + base_offset ) * config.SCT_13 / 30 + config.offset )  ; 
-  }
-else {
-  PW = -( ( PW - base_offset )* config.SCT_13 / 30 + config.offset )  ;
-}
-
-
-    PowerFactor = floor(100 * abs(PW) / PVA) / 100;
-
-
-    middle_debug= value0; 
-
-    gDisplayValues.watt = int( PW ) ; 
-
+    middle_debug = (int)value0;
+    gDisplayValues.watt = int(PW);
     }
   #endif
 
