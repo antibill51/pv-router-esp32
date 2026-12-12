@@ -253,10 +253,10 @@ void setup()
 /// test ACD 
 
     adc1_config_width(ADC_WIDTH_BIT_12);
-    adc1_config_channel_atten(ADC1_CHANNEL_0,ADC_ATTEN_DB_11);
-    adc1_config_channel_atten(ADC1_CHANNEL_3, ADC_ATTEN_DB_11);
-    adc1_config_channel_atten(ADC1_CHANNEL_4, ADC_ATTEN_DB_11);
-    adc1_config_channel_atten(ADC1_CHANNEL_5, ADC_ATTEN_DB_11);
+    adc1_config_channel_atten(ADC1_CHANNEL_0, ADC_ATTEN_DB_12);
+    adc1_config_channel_atten(ADC1_CHANNEL_3, ADC_ATTEN_DB_12);
+    adc1_config_channel_atten(ADC1_CHANNEL_4, ADC_ATTEN_DB_12);
+    adc1_config_channel_atten(ADC1_CHANNEL_5, ADC_ATTEN_DB_12);
    
 
     //***********************************
@@ -409,7 +409,7 @@ ntpinit();
     xTaskCreate(
       watchdog_memory,
       "watchdog_memory",  // Task name
-      6000,            // Stack size (bytes)
+      2048,            // Stack size (bytes)
       NULL,             // Parameter
       5,                // Task priority
       NULL          // Task handle
@@ -420,7 +420,7 @@ ntpinit();
     xTaskCreate(
       keepWiFiAlive2,
       "keepWiFiAlive",  // Task name
-      6000,            // Stack size (bytes)
+      2560,            // Stack size (bytes)
       NULL,             // Parameter
       5,                // Task priority
       NULL          // Task handle
@@ -453,7 +453,7 @@ ntpinit();
   xTaskCreatePinnedToCore(
     updateDisplay,
     "UpdateDisplay",  // Task name
-    5000,            // Stack size (bytes)
+    3584,            // Stack size (bytes)
     NULL,             // Parameter
     2,                // Task priority
     NULL,             // Task handle
@@ -488,7 +488,7 @@ ntpinit();
   xTaskCreate( 
     switchDisplay,
     "Swith Oled",  // Task name
-    5000,                  // Stack size (bytes)
+    2560,                  // Stack size (bytes)
     NULL,                   // Parameter
     2,                      // Task priority
     NULL                    // Task handle
@@ -504,7 +504,7 @@ ntpinit();
    xTaskCreate(
     measureElectricity,
     "Measure electricity",  // Task name
-    8000,                  // Stack size (bytes)
+    3072,                  // Stack size (bytes)
     NULL,                   // Parameter
     7,                      // Task priority
     NULL                    // Task handle
@@ -519,7 +519,7 @@ ntpinit();
   xTaskCreate(
     updateDimmer,
     "Update Dimmer",  // Task name
-    5000,                  // Stack size (bytes)
+    3584,                  // Stack size (bytes)
     NULL,                   // Parameter
     4,                      // Task priority
     NULL                    // Task handle
@@ -551,7 +551,7 @@ ntpinit();
     xTaskCreate(
     send_to_mqtt,
     "Update MQTT",  // Task name
-    8000,                  // Stack size (bytes)
+    4096,                  // Stack size (bytes)
     NULL,                   // Parameter
     5,                      // Task priority
     NULL                    // Task handle

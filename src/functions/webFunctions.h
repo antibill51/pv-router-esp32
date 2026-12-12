@@ -496,6 +496,9 @@ String getMinuteur() {
 
 String return_Memory() {
     JsonDocument doc;
+    doc["free_heap"] = esp_get_free_heap_size();
+    doc["min_free_heap"] = esp_get_minimum_free_heap_size();
+    doc["max_alloc_heap"] = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
     doc["task_GetDImmerTemp"] = task_mem.task_GetDImmerTemp;
     doc["task_dallas_read"] = task_mem.task_dallas_read;
     doc["task_keepWiFiAlive2"] = task_mem.task_keepWiFiAlive2;
