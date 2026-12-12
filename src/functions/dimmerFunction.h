@@ -98,8 +98,7 @@ if ( strcmp(config.dimmer,"none") != 0 && strcmp(config.dimmer,"") != 0 && strcm
             logging.Set_log_init(String(dimmervalue).c_str());
             logging.Set_log_init("% " + String(puissance_dispo) + "W\r\n");
         }
-      delay (500); // delay de transmission réseau dimmer et application de la charge } 
-      /// 24/01/2023 passage de 1500 à 500ms 
+        delay(100); // court delai de transmission reseau dimmer avant lecture /state
 
       #endif
 }
@@ -141,13 +140,10 @@ gDisplayValues.change = 0;
 
 
 if ( gDisplayValues.dimmer != 0 && gDisplayValues.watt >= (config.delta) ) {
-
-    gDisplayValues.dimmer += -abs((gDisplayValues.watt-delta_cible)*COMPENSATION/config.charge); 
-    
-    
-    gDisplayValues.dimmer += 1 ;
-    gDisplayValues.change = 1; 
-
+    int step = abs((gDisplayValues.watt - delta_cible) * COMPENSATION / config.charge);
+    if (step == 0) { step = 1; }
+    gDisplayValues.dimmer = (gDisplayValues.dimmer > step) ? (gDisplayValues.dimmer - step) : 0;
+    gDisplayValues.change = 1;
     } 
 
     // injection 
