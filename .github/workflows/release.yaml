@@ -30,7 +30,7 @@ jobs:
         run: ~/.venv/bin/pio run -t buildfs
       - name: Compute version name
         id: version
-        uses: proudust/gh-describe@v2.1.0
+        run: echo "describe=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
       - name: Prepare distribution files
         run: |
           mkdir dist
