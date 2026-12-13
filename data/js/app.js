@@ -1255,10 +1255,13 @@ const App = {
       </div>
     `;
 
+    this.otaBuildEnv = '';
+    this.otaAsset = null;
     try {
       const res = await fetch('/state');
       const d = await res.json();
       document.getElementById('ota-current').textContent = d.version || '--';
+      this.otaBuildEnv = d.build_env || '';
     } catch (e) {
       document.getElementById('ota-current').textContent = this.t('status.error');
     }
@@ -1277,10 +1280,12 @@ const App = {
     resultEl.innerHTML = '';
     installBtn.style.display = 'none';
 
-    let remote;
+    let release;
+    this.otaAsset = null;
     try {
-      const res = await fetch('/otacheck');
-      remote = await res.json();
+      const res = await fetch('https://api.github.com/repos/antibill51/pv-router-esp32/releases/latest');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      release = await res.json();
     } catch (e) {
       resultEl.innerHTML = `<div class="alert alert-danger show">${this.t('ota.check_error')}</div>`;
       btn.textContent = origLabel;
@@ -1288,17 +1293,26 @@ const App = {
       return;
     }
 
-    const remoteVersion = String(remote.version || '').trim();
+    const remoteVersion = String(release.tag_name || '').replace(/^v/i, '').trim();
     document.getElementById('ota-remote').textContent = remoteVersion || '--';
 
     const currentRaw = document.getElementById('ota-current').textContent.trim();
     const currentText = currentRaw.replace(/\D/g, '');
 
+    if (this.otaBuildEnv && Array.isArray(release.assets)) {
+      const suffixGz = `_${this.otaBuildEnv}_firmware.bin.gz`;
+      const suffixBin = `_${this.otaBuildEnv}_firmware.bin`;
+      this.otaAsset = release.assets.find(a => a.name.endsWith(suffixGz))
+        || release.assets.find(a => a.name.endsWith(suffixBin))
+        || null;
+    }
+
     if (!remoteVersion) {
       resultEl.innerHTML = `<div class="alert alert-danger show">${this.t('ota.check_error')}</div>`;
     } else if (remoteVersion > currentText) {
-      resultEl.innerHTML = `<div class="alert alert-success show">${this.t('ota.update_available', { ver: remoteVersion })}</div>`;
-      installBtn.style.display = '';
+      const assetInfo = this.otaAsset ? ` (${this.otaAsset.name})` : '';
+      resultEl.innerHTML = `<div class="alert alert-success show">${this.t('ota.update_available', { ver: remoteVersion })}${assetInfo}</div>`;
+      if (this.otaAsset) installBtn.style.display = '';
     } else {
       resultEl.innerHTML = `<div class="alert alert-success show">${this.t('ota.up_to_date')}</div>`;
     }
@@ -1308,17 +1322,43 @@ const App = {
   },
 
   async otaInstall() {
+    if (!this.otaAsset) return;
     if (!confirm(this.t('ota.confirm_install'))) return;
     const installBtn = document.getElementById('btn-ota-install');
     const log = 'ota-log';
+    const wrap = document.getElementById('ota-progress-wrap');
+    const bar = document.getElementById('ota-progress-bar');
+    const pct = document.getElementById('ota-progress-pct');
     installBtn.disabled = true;
-    this.appendLog(log, this.t('ota.installing'), 'info');
+    if (wrap) wrap.style.display = '';
+    this.appendLog(log, this.t('ota.installing') + ' (' + this.otaAsset.name + ')', 'info');
     try {
-      await fetch('/otaupdate');
+      const dlRes = await fetch(this.otaAsset.browser_download_url);
+      if (!dlRes.ok) throw new Error('Download HTTP ' + dlRes.status);
+      let blob = await dlRes.blob();
+      if (this.otaAsset.name.endsWith('.gz') && typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('gzip');
+        blob = await new Response(blob.stream().pipeThrough(ds)).blob();
+      }
+      const formData = new FormData();
+      formData.append('update', blob, this.otaAsset.name.replace(/\.gz$/, ''));
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/update');
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && bar && pct) {
+            const p = Math.round((e.loaded / e.total) * 100);
+            bar.style.width = p + '%';
+            pct.textContent = p + '%';
+          }
+        };
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error('HTTP ' + xhr.status)));
+        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.send(formData);
+      });
       this.appendLog(log, this.t('ota.install_started'), 'success');
-      this.otaFollowLog();
     } catch (e) {
-      this.appendLog(log, this.t('ota.install_error'), 'danger');
+      this.appendLog(log, this.t('ota.install_error') + ': ' + e.message, 'danger');
       installBtn.disabled = false;
     }
   },

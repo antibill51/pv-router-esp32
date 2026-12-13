@@ -148,6 +148,9 @@ String getState() {
   doc[ "security" ] = dallas.security;
   doc["relay1"] = digitalRead(RELAY1);
   doc["relay2"] = digitalRead(RELAY2);
+#ifdef PIOENV
+  doc["build_env"] = PIOENV;
+#endif
 
   state=""; 
   serializeJson(doc, state);
