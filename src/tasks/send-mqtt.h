@@ -97,11 +97,13 @@ void send_to_mqtt(void * parameter){ // NOSONAR
       #if WIFI_ACTIVE == true
                   Pow_mqtt_send ++ ;
                   Relays_mqtt_send ++ ;
+#ifndef LIGHT_FIRMWARE
                   if ( Relays_mqtt_send >= 20 ) { // Envoi apres 20 secondes, toutes les 20 secondes. 1er démarrage => récup valeur callback si existante, sinon false
                        switch_1.send(String(sysvar.relay1));
                        switch_2.send(String(sysvar.relay2)); 
                        Relays_mqtt_send = 0 ;
                   }
+#endif
                   if ( Pow_mqtt_send >= 5 ) { //5 ou 2? 
                   unsigned long timemesure = 0;
                   if (first_mqtt_send) {
